@@ -34,6 +34,23 @@ The same strategy with limits sized for ₹10,000. These were chosen by risk log
 
 On the 59 days it made 9 trades and ended at ₹12,288 (+23%), with a -12% worst drawdown. Without the single best trade it was about flat. Paper trade it first, and if it hits the account stop, review before restarting.
 
+### ₹10,000 versions 3 and 4: reinvesting profits (saved for the Kite data test)
+
+Both size every trade from the **current balance** (`sizing_mode = "balance"`), so profits are reinvested.
+
+| | Version 3 (`config_10k_v3.toml`) | Version 4 (`config_10k_v4.toml`) |
+| --- | --- | --- |
+| Risk per trade | 25% of the balance | 15% of the balance |
+| Cash per trade | up to the whole balance | up to the whole balance |
+| Daily loss / profit stop | 25% / 50% of the day's starting balance | 20% / 50% |
+| After losses | no change | half size at 15% below the peak, quarter size at 30% below |
+| Lock in gains | none | once the balance reaches ₹20,000, stop if half the gains are given back |
+| Account stop | ₹7,500 | ₹7,500 |
+| 59-day result | ₹20,647 (+106%), but it peaked at ₹70,778 and then fell 74% | ₹13,599 (+36%), worst drop -26% |
+| With worse fills (1 point slippage) | ₹7,861 (-21%) | ₹12,388 (+24%) |
+
+Version 3's result depended on the order of a few big trades. Version 4 is the safer one. Neither is proven: both are waiting for the 3-year test on Kite data.
+
 ## Costs modelled
 
 Zerodha options charges ([source](https://zerodha.com/charges), Dec 2026): ₹20 per order, STT 0.15% of premium on sells (raised from 0.1% on 1 Apr 2026), NSE transaction 0.03553%, SEBI ₹10 per crore, stamp duty 0.003% on buys, 18% GST. About ₹60 per round trip for one lot of a ₹100 option. Plus 0.5 premium points of slippage on every fill.
@@ -112,7 +129,7 @@ With Kite Connect (₹500/month): set `KITE_API_KEY`, `KITE_API_SECRET`, run `ki
 ## Roadmap
 
 - [x] Phase 1: strategy, cost model, risk manager with daily caps, modelled-premium backtester, free data
-- [ ] Phase 1b: 3+ years of Kite index data, walk-forward tests, parameter robustness, check results against real option prices for recent live contracts
+- [ ] Phase 1b: 3+ years of Kite index data for all four settings (₹1.5L, ₹10K, ₹10K v3, ₹10K v4), walk-forward tests, parameter robustness, check results against real option prices for recent live contracts
 - [ ] Phase 2: paper broker on live Kite quotes, scheduler on a static-IP VM, Telegram alerts
 - [ ] Phase 3: 3 months of paper trading
 - [ ] Phase 4: live with 1 lot, only if paper results hold up

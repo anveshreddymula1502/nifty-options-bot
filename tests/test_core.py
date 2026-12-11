@@ -206,3 +206,54 @@ def test_10k_config_loads():
     assert (s.risk.risk_per_trade, s.risk.daily_loss_cap, s.risk.daily_profit_target) == (800, 1000, 2000)
     assert s.risk.max_trades_per_day == 2 and s.risk.max_lots == 1
     assert s.strategy.stop_pct == 0.25
+
+
+# ---------- balance-based sizing (versions 3 and 4) ----------
+
+def test_balance_mode_risk_follows_balance():
+    p = RiskParams(starting_capital=10_000, sizing_mode="balance", risk_frac=0.25, daily_loss_frac=0.25,
+                   max_premium_pct=1.0, max_lots=1000, max_loss_pct=0.25)
+    rm = DayRiskManager(p)
+    rm.new_day(10_000)
+    small = rm.size_entry(equity=10_000, premium=30, stop_premium=22.5, lot_size=65, round_trip_cost_per_lot=55)
+    rm2 = DayRiskManager(p)
+    rm2.new_day(40_000)
+    big = rm2.size_entry(equity=40_000, premium=30, stop_premium=22.5, lot_size=65, round_trip_cost_per_lot=55)
+    assert big.lots > small.lots >= 1
+    assert small.lots * 30 * 65 <= 10_000  # never more premium than the balance
+
+
+def test_derisk_cuts_size_in_drawdown():
+    p = RiskParams(starting_capital=10_000, sizing_mode="balance", risk_frac=0.20, daily_loss_frac=1.0,
+                   derisk=[[0.15, 0.5]], max_premium_pct=1.0, max_lots=1000, max_loss_pct=0.9)
+    rm = DayRiskManager(p)
+    rm.check_kill_switch(20_000)   # peak 20k
+    rm.new_day(20_000)
+    full = rm.size_entry(equity=20_000, premium=20, stop_premium=15, lot_size=65, round_trip_cost_per_lot=50).lots
+    rm.check_kill_switch(16_000)   # 20% below the peak
+    rm.new_day(16_000)
+    cut = rm.size_entry(equity=16_000, premium=20, stop_premium=15, lot_size=65, round_trip_cost_per_lot=50).lots
+    assert cut < full * 16 / 20  # more than the plain balance drop
+
+
+def test_profit_lock_stops_after_giving_back_half():
+    p = RiskParams(starting_capital=10_000, sizing_mode="balance", lock_from=2.0, lock_frac=0.5, max_loss_pct=0.25)
+    rm = DayRiskManager(p)
+    assert not rm.check_kill_switch(18_000)          # lock not active below 2x
+    assert not rm.check_kill_switch(30_000)          # peak 30k -> floor 20k
+    assert rm.lock_floor() == 20_000
+    assert not rm.check_kill_switch(20_500)
+    assert rm.check_kill_switch(19_900)
+
+
+def test_fixed_mode_unchanged_by_new_fields():
+    rm = DayRiskManager(RiskParams())
+    rm.new_day(150_000)
+    assert rm.size_entry(equity=150_000, premium=40, stop_premium=30, lot_size=65,
+                         round_trip_cost_per_lot=60).lots == 2
+
+
+@pytest.mark.parametrize("name", ["config/config_10k_v3.toml", "config/config_10k_v4.toml"])
+def test_saved_versions_load(name):
+    s = load_settings(name)
+    assert s.risk.sizing_mode == "balance" and s.risk.kill_level == 7_500

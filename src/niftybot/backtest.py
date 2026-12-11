@@ -127,7 +127,7 @@ def run_backtest(
     for day, bars in spot.groupby(spot.index.date):
         if rm.halted:
             break
-        rm.new_day()
+        rm.new_day(cash)
         df = prepare_day(bars, ema_all, strategy, prev_close)
         prev_close = float(bars["close"].iloc[-1])
         sides_taken: set[int] = set()
