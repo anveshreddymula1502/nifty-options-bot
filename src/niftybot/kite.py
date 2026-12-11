@@ -22,7 +22,8 @@ import pandas as pd
 from pathlib import Path
 
 TOKEN_FILE = Path(__file__).resolve().parents[2] / ".kite_token"
-INDIA_VIX_TOKEN = 264969   # NSE:INDIA VIX index instrument token
+INDIA_VIX_TOKEN = 264969
+INDEX_TOKENS = {"NIFTY": 256265, "BANKNIFTY": 260105, "SENSEX": 265}   # NSE:INDIA VIX index instrument token
 
 NIFTY50_TOKEN = 256265     # NSE:NIFTY 50 index instrument token
 MAX_DAYS_PER_CALL = 60     # Kite allows 60 days of minute candles per request
@@ -60,17 +61,17 @@ def exchange_request_token(request_token: str) -> str:
     return token
 
 
-def fetch_index_intraday(start: dt.date, end: dt.date, interval: str = "5minute", kite=None) -> pd.DataFrame:
+def fetch_index_intraday(start: dt.date, end: dt.date, interval: str = "5minute", kite=None, index: str = "NIFTY") -> pd.DataFrame:
     kite = kite or _client()
     chunks, cursor = [], start
     while cursor <= end:
         stop = min(end, cursor + dt.timedelta(days=MAX_DAYS_PER_CALL - 1))
-        rows = kite.historical_data(NIFTY50_TOKEN, cursor, stop, interval)
+        rows = kite.historical_data(INDEX_TOKENS[index], cursor, stop, interval)
         if rows:
             chunks.append(pd.DataFrame(rows))
         cursor = stop + dt.timedelta(days=1)
     if not chunks:
-        raise ValueError("Kite returned no Nifty history")
+        raise ValueError(f"Kite returned no {index} history")
     df = pd.concat(chunks, ignore_index=True)
     # Kite returns IST-aware timestamps; store naive IST like the rest of the data.
     df["date"] = pd.to_datetime(df["date"], utc=True).dt.tz_convert("Asia/Kolkata").dt.tz_localize(None)

@@ -76,7 +76,7 @@ def cmd_fetch_yahoo(args) -> None:
     merged = save_intraday(spot, folder / f"NIFTY_{args.interval}.csv")
     save_vix(vix, folder / "INDIAVIX.csv")
     days = len(set(merged.index.date))
-    print(f"NIFTY {args.interval}: {days} days stored, {merged.index[0]} to {merged.index[-1]}")
+    print(f"{args.index} {args.interval}: {days} days stored, {merged.index[0]} to {merged.index[-1]}")
 
 
 def cmd_fetch_kite(args) -> None:
@@ -87,9 +87,9 @@ def cmd_fetch_kite(args) -> None:
     end = dt.date.today()
     start = end - dt.timedelta(days=int(args.years * 365))
     kite_interval = {"5m": "5minute", "15m": "15minute", "1m": "minute"}[args.interval]
-    df = kite.fetch_index_intraday(start, end, kite_interval)
-    merged = save_intraday(df, folder / f"NIFTY_{args.interval}.csv")
-    print(f"NIFTY {args.interval}: {len(set(merged.index.date))} days stored, {merged.index[0]} to {merged.index[-1]}")
+    df = kite.fetch_index_intraday(start, end, kite_interval, index=args.index)
+    merged = save_intraday(df, folder / f"{args.index}_{args.interval}.csv")
+    print(f"{args.index} {args.interval}: {len(set(merged.index.date))} days stored, {merged.index[0]} to {merged.index[-1]}")
     vix = save_vix(kite.fetch_vix_daily(start - dt.timedelta(days=10), end), folder / "INDIAVIX.csv")
     print(f"India VIX: {len(vix)} days stored")
 
@@ -147,6 +147,7 @@ def main(argv=None) -> None:
     fk.add_argument("--data")
     fk.add_argument("--interval", default="5m", choices=["1m", "5m", "15m"])
     fk.add_argument("--years", type=float, default=3)
+    fk.add_argument("--index", default="NIFTY", choices=["NIFTY", "BANKNIFTY", "SENSEX"])
     fk.set_defaults(func=cmd_fetch_kite)
 
     sd = sub.add_parser("sample-data", help="write synthetic data for testing")
