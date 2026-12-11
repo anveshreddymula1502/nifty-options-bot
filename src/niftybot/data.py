@@ -20,13 +20,21 @@ SESSION_END = dt.time(15, 30)
 IST = "Asia/Kolkata"
 
 
+def _naive_ist(values) -> pd.DatetimeIndex:
+    """Timestamps as naive IST. Accepts naive (assumed IST), tz-aware, or a mix of both."""
+    out = []
+    for v in values:
+        t = pd.Timestamp(v)
+        if t.tzinfo is not None:
+            t = t.tz_convert(IST).tz_localize(None)
+        out.append(t)
+    return pd.DatetimeIndex(out)
+
+
 def clean_intraday(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df.columns = [str(c).strip().lower() for c in df.columns]
-    idx = pd.to_datetime(df.index)
-    if idx.tz is not None:
-        idx = idx.tz_convert(IST).tz_localize(None)
-    df.index = idx
+    df.index = _naive_ist(df.index)
     df.index.name = "datetime"
     df = df[REQUIRED].astype(float).dropna()
     df = df[~df.index.duplicated(keep="last")].sort_index()

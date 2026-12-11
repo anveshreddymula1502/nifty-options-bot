@@ -330,3 +330,16 @@ def test_zero_hero_loss_is_limited_to_premium_paid():
     row = res.frame().iloc[0]
     assert row["traded"] and row["net_pnl"] < 0
     assert -row["net_pnl"] <= row["paid"] + row["costs"] + 1
+
+
+def test_clean_intraday_handles_kite_tz_aware_and_mixed_timestamps():
+    import datetime as _dt
+    from niftybot.data import clean_intraday
+    ist = _dt.timezone(_dt.timedelta(hours=5, minutes=30))
+    aware = [_dt.datetime(2026, 12, 10, 9, 15, tzinfo=ist), _dt.datetime(2026, 12, 10, 9, 20, tzinfo=ist)]
+    naive = [pd.Timestamp("2026-12-09 09:15")]
+    rows = {"open": [1.0] * 3, "high": [2.0] * 3, "low": [0.5] * 3, "close": [1.5] * 3}
+    df = pd.DataFrame(rows, index=naive + aware)
+    out = clean_intraday(df)
+    assert out.index.tz is None
+    assert list(out.index.strftime("%Y-%m-%d %H:%M")) == ["2026-12-09 09:15", "2026-12-10 09:15", "2026-12-10 09:20"]

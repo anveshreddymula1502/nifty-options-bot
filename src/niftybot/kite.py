@@ -71,8 +71,10 @@ def fetch_index_intraday(start: dt.date, end: dt.date, interval: str = "5minute"
         cursor = stop + dt.timedelta(days=1)
     if not chunks:
         raise ValueError("Kite returned no Nifty history")
-    df = pd.concat(chunks, ignore_index=True).set_index("date")
-    return df[["open", "high", "low", "close"]]
+    df = pd.concat(chunks, ignore_index=True)
+    # Kite returns IST-aware timestamps; store naive IST like the rest of the data.
+    df["date"] = pd.to_datetime(df["date"], utc=True).dt.tz_convert("Asia/Kolkata").dt.tz_localize(None)
+    return df.set_index("date")[["open", "high", "low", "close"]]
 
 
 def fetch_vix_daily(start: dt.date, end: dt.date, kite=None) -> pd.Series:
@@ -88,5 +90,5 @@ def fetch_vix_daily(start: dt.date, end: dt.date, kite=None) -> pd.Series:
     if not chunks:
         raise ValueError("Kite returned no India VIX history")
     df = pd.concat(chunks, ignore_index=True)
-    df["date"] = pd.to_datetime(df["date"]).dt.tz_localize(None).dt.normalize()
+    df["date"] = pd.to_datetime(df["date"], utc=True).dt.tz_convert("Asia/Kolkata").dt.tz_localize(None).dt.normalize()
     return df.drop_duplicates("date").set_index("date")["close"].sort_index()
