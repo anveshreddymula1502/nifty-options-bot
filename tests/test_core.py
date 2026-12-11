@@ -257,3 +257,34 @@ def test_fixed_mode_unchanged_by_new_fields():
 def test_saved_versions_load(name):
     s = load_settings(name)
     assert s.risk.sizing_mode == "balance" and s.risk.kill_level == 7_500
+
+
+# ---------- withdrawal suggestions ----------
+
+def test_withdrawal_suggested_only_above_trigger():
+    rm = DayRiskManager(RiskParams(starting_capital=10_000, withdraw_trigger=1.5, withdraw_frac=1.0))
+    assert rm.withdrawal_suggestion(14_900) == 0
+    assert rm.withdrawal_suggestion(15_632) == 5_600   # everything above ₹10,000, to the nearest ₹100
+    half = DayRiskManager(RiskParams(starting_capital=10_000, withdraw_trigger=1.5, withdraw_frac=0.5))
+    assert half.withdrawal_suggestion(16_000) == 3_000
+    off = DayRiskManager(RiskParams(starting_capital=10_000))
+    assert off.withdrawal_suggestion(50_000) == 0
+
+
+def test_withdrawal_resets_peak_so_it_is_not_a_drawdown():
+    rm = DayRiskManager(RiskParams(starting_capital=10_000, sizing_mode="balance", derisk=[[0.15, 0.5]],
+                                   withdraw_trigger=1.5, withdraw_frac=1.0))
+    rm.check_kill_switch(16_000)
+    rm.record_withdrawal(10_000)
+    assert rm.peak == 10_000 and rm._risk_frac() == rm.p.risk_frac
+
+
+def test_backtest_takes_withdrawals_out_of_the_balance():
+    prices = [25_000, 25_010, 24_995, 25_000] + [25_000 + 15 * i for i in range(1, 70)]
+    risk = RiskParams(starting_capital=10_000, sizing_mode="balance", max_premium_pct=1.0, max_lots=1000,
+                      max_loss_pct=0.25, withdraw_trigger=1.05, withdraw_frac=1.0)
+    res = run_backtest(_day(prices), None, StrategyParams(), risk)
+    assert len(res.withdrawals) == 1
+    w = res.withdrawals[0]
+    assert res.equity.iloc[-1] == pytest.approx(w["balance_after"])
+    assert w["balance_before"] - w["amount"] == pytest.approx(w["balance_after"])

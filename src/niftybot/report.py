@@ -44,6 +44,9 @@ def summarize(result: BacktestResult, starting_capital: float) -> dict:
         "best_trade_premium_pct": round(float(trades["premium_return_pct"].max()), 1) if n else None,
         "exit_reasons": trades["exit_reason"].value_counts().to_dict() if n else {},
         "days_stopped_early": stops,
+        "withdrawals": len(result.withdrawals),
+        "total_withdrawn": round(result.total_withdrawn, 0),
+        "balance_plus_withdrawn": round(final + result.total_withdrawn, 0),
         "kill_switch_hit": str(result.halted_on) if result.halted_on is not None else "no",
     }
 

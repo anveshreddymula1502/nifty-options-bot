@@ -87,6 +87,11 @@ class BacktestResult:
     skipped: list[dict]
     halted_on: dt.date | None
     params: dict = field(default_factory=dict)
+    withdrawals: list[dict] = field(default_factory=list)  # suggested withdrawals, assumed taken
+
+    @property
+    def total_withdrawn(self) -> float:
+        return sum(w["amount"] for w in self.withdrawals)
 
     def trades_frame(self) -> pd.DataFrame:
         rows = [
@@ -122,6 +127,7 @@ def run_backtest(
     day_stops: dict[dt.date, str] = {}
     equity_curve: dict[pd.Timestamp, float] = {}
     halted_on = None
+    withdrawals: list[dict] = []
 
     prev_close = None
     for day, bars in spot.groupby(spot.index.date):
@@ -226,6 +232,14 @@ def run_backtest(
         reason = rm.day_stop_reason()
         if reason and reason != "kill switch active":
             day_stops.setdefault(day, reason)
+        # End-of-day balance check: suggest a withdrawal once the balance has grown
+        # enough. The backtest assumes the suggestion is followed before the next day.
+        amount = rm.withdrawal_suggestion(cash)
+        if amount > 0 and not rm.halted:
+            cash -= amount
+            rm.record_withdrawal(cash)
+            withdrawals.append({"date": day, "balance_before": cash + amount, "amount": amount,
+                                "balance_after": cash})
         equity_curve[pd.Timestamp(day)] = cash
 
     return BacktestResult(
@@ -234,6 +248,7 @@ def run_backtest(
         day_stops=day_stops,
         skipped=skipped,
         halted_on=halted_on,
+        withdrawals=withdrawals,
         params={"strategy": strategy.__dict__, "risk": risk.__dict__,
                 "instrument": instrument.__dict__, "slippage_points": slippage_points,
                 "iv_multiplier": iv_multiplier},

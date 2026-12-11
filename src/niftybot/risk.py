@@ -38,6 +38,11 @@ class RiskParams:
     derisk: tuple = field(default_factory=tuple)
     lock_from: float = 0.0          # 0 = off; 2.0 = active once the peak is 2x starting capital
     lock_frac: float = 0.5
+    # Daily withdrawal suggestion (any mode). 0 = off.
+    # When the end-of-day balance reaches withdraw_trigger x starting capital,
+    # suggest withdrawing withdraw_frac of the gains above starting capital.
+    withdraw_trigger: float = 0.0
+    withdraw_frac: float = 0.5
 
     def __post_init__(self):
         if self.sizing_mode not in ("fixed", "balance"):
@@ -83,6 +88,17 @@ class DayRiskManager:
     def _update_equity(self, equity: float) -> None:
         self.equity = equity
         self.peak = max(self.peak, equity)
+
+    def withdrawal_suggestion(self, balance: float) -> float:
+        """Amount to suggest withdrawing at the end of the day (0 = none)."""
+        if self.p.withdraw_trigger <= 0 or balance < self.p.withdraw_trigger * self.p.starting_capital:
+            return 0.0
+        return round(self.p.withdraw_frac * (balance - self.p.starting_capital), -2)  # nearest ₹100
+
+    def record_withdrawal(self, balance_after: float) -> None:
+        """Money taken out is not a loss: restart the peak from the new balance."""
+        self.equity = balance_after
+        self.peak = balance_after
 
     def lock_floor(self) -> float:
         """Balance below which the profit lock stops trading (0 when not active)."""
