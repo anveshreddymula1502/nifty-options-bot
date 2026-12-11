@@ -46,11 +46,13 @@ Both size every trade from the **current balance** (`sizing_mode = "balance"`), 
 | After losses | no change | half size at 15% below the peak, quarter size at 30% below |
 | Lock in gains | none | once the balance reaches ₹20,000, stop if half the gains are given back |
 | Account stop | ₹7,500 | ₹7,500 |
-| Withdrawals | each evening at ₹15,000 or more, suggest withdrawing everything above ₹10,000 | none |
-| 59-day result | ₹11,000 withdrawn + ₹7,745 left = ₹18,745 (without withdrawals: ₹20,647, after peaking at ₹70,778 and falling 74%) | ₹13,599 (+36%), worst drop -26% |
-| With worse fills (1 point slippage) | ₹13,795 total (without withdrawals: ₹7,861) | ₹12,388 (+24%) |
+| Withdrawals | none (a daily withdrawal check was tried and switched off; see below) | none |
+| 59-day result | ₹20,647 (+106%), but it peaked at ₹70,778 and then fell 74% | ₹13,599 (+36%), worst drop -26% |
+| With worse fills (1 point slippage) | ₹7,861 (-21%) | ₹12,388 (+24%) |
 
-Version 3 is the chosen setting for now. Its result depended on the order of a few big trades, and the withdrawal rule banks gains before a bad run can take them back. The bot only suggests withdrawals (a person moves the money). After each withdrawal the account is back near ₹10,000, only ₹2,500 above the account stop. Version 4 is the safer alternative. Neither is proven: both are waiting for the 3-year test on Kite data.
+Version 3 is the chosen setting for now. Its result depended on the order of a few big trades. Version 4 is the safer alternative.
+
+**Optional withdrawal check (off).** Any setting can add `withdraw_trigger` and `withdraw_frac` to its `[risk]` section. Each evening the bot then suggests withdrawing part of the gains once the balance reaches the trigger. For version 3, a trigger of 1.5 with frac 1.0 (at ₹15,000, take everything above ₹10,000) gave ₹11,000 withdrawn + ₹7,745 left = ₹18,745, or ₹13,795 with worse fills. It also cut trades from 56 to 19, because the smaller balance couldn't afford many signals and ended up too close to the account stop. It was switched off on 11 Dec 2026. Neither is proven: both are waiting for the 3-year test on Kite data.
 
 ## Costs modelled
 

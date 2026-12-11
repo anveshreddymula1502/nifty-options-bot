@@ -23,11 +23,6 @@ max_premium_pct = 1.0      # the whole balance may go into one trade
 max_lots = 1000
 max_trades_per_day = 2
 max_loss_pct = 0.25        # account stop at ₹7,500
-# Daily withdrawal check (added 11 Dec 2026): each evening, if the balance is at least
-# ₹15,000, the bot suggests withdrawing everything above ₹10,000 (rounded to ₹100).
-# It never moves money itself. The backtest assumes the suggestion is followed.
-withdraw_trigger = 1.5
-withdraw_frac = 1.0
 
 [strategy]
 opening_range_min = 15     # opening range = 09:15 to 09:30
