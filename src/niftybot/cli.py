@@ -48,6 +48,24 @@ def cmd_backtest(args) -> None:
     print(f"\nTrades, equity curve and summary written to {out}/")
 
 
+def cmd_zero_hero(args) -> None:
+    from .zerohero import run_zero_hero
+
+    s = load_settings(args.config)
+    if not s.zero_hero.enabled and not args.force:
+        raise SystemExit("zero_hero is switched off in this config (enabled = false). Use --force to test it anyway.")
+    spot, vix = _load(args, s)
+    res = run_zero_hero(spot, vix, s.strategy, s.zero_hero, s.instrument.lot_size, s.instrument.strike_step,
+                        s.instrument.expiry_weekday, slippage_points=s.slippage_points,
+                        iv_multiplier=s.iv_multiplier * args.iv_bump)
+    print(format_summary(res.summary()))
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    res.frame().to_csv(out / "zero_hero.csv", index=False)
+    print(f"\nExpiry-day log written to {out}/zero_hero.csv")
+    print("Warning: far out-of-the-money prices are estimated and likely too cheap. Trust paper trading, not this.")
+
+
 def cmd_fetch_yahoo(args) -> None:
     from .data import fetch_yahoo
 
@@ -110,6 +128,14 @@ def main(argv=None) -> None:
     b.add_argument("--target", type=float, help="override fixed premium target, e.g. 0.05")
     b.add_argument("--stop", type=float, help="override premium stop, e.g. 0.25")
     b.set_defaults(func=cmd_backtest)
+
+    z = sub.add_parser("zero-hero", help="backtest the zero-to-hero expiry-day side bet")
+    z.add_argument("--data")
+    z.add_argument("--interval", default="5m")
+    z.add_argument("--out", default="results")
+    z.add_argument("--force", action="store_true", help="run even if switched off in the config")
+    z.add_argument("--iv-bump", type=float, default=1.0, help="multiply estimated IV, e.g. 1.3 to price OTM options dearer")
+    z.set_defaults(func=cmd_zero_hero)
 
     fy = sub.add_parser("fetch-yahoo", help="download free Nifty intraday + India VIX (merged into data/)")
     fy.add_argument("--data")

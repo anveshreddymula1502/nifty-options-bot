@@ -41,6 +41,18 @@ one_trade_per_side = true  # at most one CE and one PE attempt per day
 prior_close_filter = true  # CE only above yesterday's close, PE only below
 min_body_pct = 0.0         # optional: breakout bar body >= this share of spot (0 = off)
 
+[zero_hero]
+# Zero-to-hero side bet on expiry days (added 11 Dec 2026). Separate budget; does not touch the main balance.
+# OFF until paper trading on real option prices shows it is positive. Backtest prices here are optimistic.
+enabled = false
+budget_per_expiry = 500    # at most ₹500 per expiry day (about ₹2,000 a month)
+max_lots = 1
+target_premium = 5.0       # buy the out-of-the-money option priced closest to ₹5
+min_premium = 2.0
+entry_before = "13:00"     # first breakout signal before 1 PM only
+trail_mult = 3.0           # once it reaches 3x ...
+trail_keep = 0.5           # ... keep at least half of the best price
+
 [execution]
 slippage_points = 0.5      # premium points lost on every fill (spread + impact)
 iv_multiplier = 1.0        # option IV = India VIX x this (model premium only)

@@ -295,3 +295,38 @@ def test_v5_withdraws_above_11k():
     rm = DayRiskManager(s.risk)
     assert rm.withdrawal_suggestion(10_900) == 0
     assert rm.withdrawal_suggestion(13_488) == 3_500
+
+
+# ---------- zero-to-hero side bet ----------
+
+from niftybot.zerohero import ZeroHeroParams, run_zero_hero
+
+
+def test_zero_hero_off_by_default_and_in_v3():
+    assert ZeroHeroParams().enabled is False
+    s = load_settings("config/config_10k_v3.toml")
+    assert s.zero_hero.enabled is False and s.zero_hero.budget_per_expiry == 500
+    assert load_settings("config/config.toml").zero_hero.enabled is False
+
+
+def test_zero_hero_trades_only_on_expiry_day_within_budget():
+    prices = [25_000, 25_010, 24_995, 25_000] + [25_000 + 15 * i for i in range(1, 70)]
+    expiry = _day(prices, start="2026-12-15 09:15")      # Tuesday
+    other = _day(prices, start="2026-12-14 09:15")       # Monday
+    res = run_zero_hero(pd.concat([other, expiry]), None, StrategyParams(prior_close_filter=False), ZeroHeroParams())
+    df = res.frame()
+    assert list(df["date"]) == [dt.date(2026, 12, 15)]
+    row = df.iloc[0]
+    assert row["traded"] and row["kind"] == "CE" and row["strike"] > row["spot"]   # out of the money
+    assert row["paid"] <= 500 and row["lots"] == 1
+    assert row["net_pnl"] > 0                                                     # strong trend day pays off
+
+
+def test_zero_hero_loss_is_limited_to_premium_paid():
+    # Breaks out then reverses all day: the option dies, loss = premium + costs.
+    prices = [25_000, 25_010, 24_995, 25_000, 25_050, 25_060] + [25_060 - 20 * i for i in range(1, 70)]
+    res = run_zero_hero(_day(prices, start="2026-12-15 09:15"), None, StrategyParams(prior_close_filter=False),
+                        ZeroHeroParams())
+    row = res.frame().iloc[0]
+    assert row["traded"] and row["net_pnl"] < 0
+    assert -row["net_pnl"] <= row["paid"] + row["costs"] + 1
