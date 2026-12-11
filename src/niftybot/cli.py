@@ -1,0 +1,140 @@
+"""Command line entry point: `niftybot <command>`."""
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import datetime as dt
+import json
+from pathlib import Path
+
+import pandas as pd
+
+from .backtest import run_backtest
+from .config import load_settings
+from .data import load_intraday, load_vix, save_intraday, save_vix
+from .report import format_summary, summarize
+
+DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "config" / "config.toml"
+
+
+def _load(args, s):
+    folder = Path(args.data or s.data_dir)
+    spot = load_intraday(folder / f"NIFTY_{args.interval}.csv")
+    # Drop incomplete sessions (e.g. today, fetched mid-day).
+    counts = spot.groupby(spot.index.date).size()
+    full = counts[counts >= 0.9 * counts.mode().iloc[0]].index
+    spot = spot[pd.Index(spot.index.date).isin(full)]
+    vix_path = folder / "INDIAVIX.csv"
+    vix = load_vix(vix_path) if vix_path.exists() else None
+    return spot, vix
+
+
+def cmd_backtest(args) -> None:
+    s = load_settings(args.config)
+    spot, vix = _load(args, s)
+    strategy = s.strategy
+    overrides = {k: v for k, v in (("target_pct", args.target), ("stop_pct", args.stop)) if v is not None}
+    if overrides:
+        strategy = dataclasses.replace(strategy, **overrides)
+    result = run_backtest(spot, vix, strategy, s.risk, s.instrument,
+                          slippage_points=s.slippage_points, iv_multiplier=s.iv_multiplier)
+    summary = summarize(result, s.risk.starting_capital)
+    print(format_summary(summary))
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    result.trades_frame().to_csv(out / "trades.csv", index=False)
+    result.equity.to_csv(out / "equity.csv")
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
+    print(f"\nTrades, equity curve and summary written to {out}/")
+
+
+def cmd_fetch_yahoo(args) -> None:
+    from .data import fetch_yahoo
+
+    s = load_settings(args.config)
+    folder = Path(args.data or s.data_dir)
+    period = "60d" if args.interval in ("5m", "15m") else "7d"
+    spot, vix = fetch_yahoo(args.interval, period)
+    merged = save_intraday(spot, folder / f"NIFTY_{args.interval}.csv")
+    save_vix(vix, folder / "INDIAVIX.csv")
+    days = len(set(merged.index.date))
+    print(f"NIFTY {args.interval}: {days} days stored, {merged.index[0]} to {merged.index[-1]}")
+
+
+def cmd_fetch_kite(args) -> None:
+    from . import kite
+
+    s = load_settings(args.config)
+    folder = Path(args.data or s.data_dir)
+    end = dt.date.today()
+    start = end - dt.timedelta(days=int(args.years * 365))
+    kite_interval = {"5m": "5minute", "15m": "15minute", "1m": "minute"}[args.interval]
+    df = kite.fetch_index_intraday(start, end, kite_interval)
+    merged = save_intraday(df, folder / f"NIFTY_{args.interval}.csv")
+    print(f"NIFTY {args.interval}: {len(set(merged.index.date))} days stored")
+    print("Also download India VIX daily closes into data/INDIAVIX.csv (fetch-yahoo does this).")
+
+
+def cmd_sample_data(args) -> None:
+    from .sample_data import synthetic_intraday
+
+    s = load_settings(args.config)
+    folder = Path(args.data or s.data_dir)
+    spot, vix = synthetic_intraday(days=args.days, seed=args.seed)
+    save_intraday(spot, folder / "NIFTY_5m.csv", merge=False)
+    save_vix(vix, folder / "INDIAVIX.csv", merge=False)
+    print(f"Wrote SYNTHETIC data to {folder}/ (for testing only)")
+
+
+def cmd_kite_login(args) -> None:
+    from . import kite
+
+    if not args.request_token:
+        print("1. Open this URL, log in to Zerodha, and copy request_token from the redirect URL:")
+        print("  ", kite.login_url())
+        print("2. Run: niftybot kite-login --request-token <token>")
+        return
+    print("Access token for today (set it as KITE_ACCESS_TOKEN):")
+    print(kite.exchange_request_token(args.request_token))
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(prog="niftybot", description="Intraday Nifty option buying bot")
+    ap.add_argument("--config", default=str(DEFAULT_CONFIG))
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    b = sub.add_parser("backtest", help="run a backtest on stored data")
+    b.add_argument("--data")
+    b.add_argument("--interval", default="5m")
+    b.add_argument("--out", default="results")
+    b.add_argument("--target", type=float, help="override fixed premium target, e.g. 0.05")
+    b.add_argument("--stop", type=float, help="override premium stop, e.g. 0.25")
+    b.set_defaults(func=cmd_backtest)
+
+    fy = sub.add_parser("fetch-yahoo", help="download free Nifty intraday + India VIX (merged into data/)")
+    fy.add_argument("--data")
+    fy.add_argument("--interval", default="5m", choices=["1m", "5m", "15m"])
+    fy.set_defaults(func=cmd_fetch_yahoo)
+
+    fk = sub.add_parser("fetch-kite", help="download Nifty index intraday history from Kite")
+    fk.add_argument("--data")
+    fk.add_argument("--interval", default="5m", choices=["1m", "5m", "15m"])
+    fk.add_argument("--years", type=float, default=3)
+    fk.set_defaults(func=cmd_fetch_kite)
+
+    sd = sub.add_parser("sample-data", help="write synthetic data for testing")
+    sd.add_argument("--data")
+    sd.add_argument("--days", type=int, default=60)
+    sd.add_argument("--seed", type=int, default=7)
+    sd.set_defaults(func=cmd_sample_data)
+
+    kl = sub.add_parser("kite-login", help="daily Zerodha login")
+    kl.add_argument("--request-token")
+    kl.set_defaults(func=cmd_kite_login)
+
+    args = ap.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

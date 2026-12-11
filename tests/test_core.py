@@ -1,0 +1,181 @@
+import datetime as dt
+import math
+
+import pandas as pd
+import pytest
+
+from niftybot.backtest import Instrument, run_backtest
+from niftybot.config import load_settings
+from niftybot.costs import OptionCostModel
+from niftybot.pricing import atm_strike, bs_price, next_expiry, years_to_expiry
+from niftybot.risk import DayRiskManager, RiskParams
+from niftybot.sample_data import synthetic_intraday
+from niftybot.strategy import StrategyParams, ema, prepare_day
+
+
+# ---------- costs ----------
+
+def test_option_costs_one_lot_round_trip():
+    c = OptionCostModel()
+    buy = c.order_cost(100, 65, "BUY")
+    sell = c.order_cost(110, 65, "SELL")
+    # buy: 20 brokerage + 0.03553% txn + stamp 0.003% + GST on (20 + txn + sebi)
+    txn_b = 6500 * 0.0003553
+    assert buy == pytest.approx(20 + txn_b + 6500 * 1e-6 + 6500 * 0.00003 + 0.18 * (20 + txn_b + 6500 * 1e-6))
+    txn_s = 7150 * 0.0003553
+    assert sell == pytest.approx(20 + txn_s + 7150 * 1e-6 + 7150 * 0.0015 + 0.18 * (20 + txn_s + 7150 * 1e-6))
+    assert 50 < buy + sell < 70  # roughly ₹60 a round trip for one lot of a ₹100 option
+
+
+def test_cost_rejects_bad_side():
+    with pytest.raises(ValueError):
+        OptionCostModel().order_cost(100, 65, "HOLD")
+
+
+# ---------- pricing ----------
+
+def test_put_call_parity():
+    s, k, t, iv, r = 25_000, 25_050, 3 / 365, 0.13, 0.065
+    ce, pe = bs_price(s, k, t, iv, "CE", r), bs_price(s, k, t, iv, "PE", r)
+    assert ce - pe == pytest.approx(s - k * math.exp(-r * t), abs=0.01)
+
+
+def test_expired_option_is_intrinsic():
+    assert bs_price(25_100, 25_000, 0, 0.13, "CE") == 100
+    assert bs_price(25_100, 25_000, 0, 0.13, "PE") == 0.05  # floored at one tick
+
+
+def test_atm_weekly_premium_is_realistic():
+    # ATM Nifty with ~3 days left and VIX 13 trades roughly ₹120-180
+    p = bs_price(25_000, 25_000, 3 / 365, 0.13, "CE")
+    assert 100 < p < 200
+
+
+def test_next_expiry_is_tuesday():
+    assert next_expiry(dt.date(2026, 12, 11)) == dt.date(2026, 12, 15)  # Friday -> Tuesday
+    assert next_expiry(dt.date(2026, 12, 15)) == dt.date(2026, 12, 15)  # expiry day itself
+    assert years_to_expiry(dt.datetime(2026, 12, 15, 15, 30), dt.date(2026, 12, 15)) == 0
+    assert atm_strike(25_024) == 25_000 and atm_strike(25_026) == 25_050
+
+
+# ---------- risk ----------
+
+def _rm(**kw):
+    return DayRiskManager(RiskParams(**kw))
+
+
+def test_sizing_respects_per_trade_risk():
+    rm = _rm(risk_per_trade=1500, max_lots=10, max_premium_pct=1.0)
+    # premium 100, stop 75 -> 25 x 65 = 1625 per lot + costs > 1500 -> refused
+    assert rm.size_entry(equity=150_000, premium=100, stop_premium=75, lot_size=65,
+                         round_trip_cost_per_lot=60).lots == 0
+    # premium 40, stop 30 -> 650 + 60 = 710 per lot -> 2 lots
+    assert rm.size_entry(equity=150_000, premium=40, stop_premium=30, lot_size=65,
+                         round_trip_cost_per_lot=60).lots == 2
+
+
+def test_daily_loss_cap_shrinks_and_stops_sizing():
+    rm = _rm(risk_per_trade=1500, daily_loss_cap=2000, max_lots=10, max_premium_pct=1.0)
+    rm.record_trade(-1400)  # 600 left today
+    d = rm.size_entry(equity=150_000, premium=40, stop_premium=30, lot_size=65, round_trip_cost_per_lot=60)
+    assert d.lots == 0  # 710 per lot > 600 left
+    rm.record_trade(-700)
+    assert rm.day_stop_reason() == "daily loss cap reached"
+    rm.new_day()
+    assert rm.day_stop_reason() is None
+
+
+def test_daily_profit_target_stops_new_trades():
+    rm = _rm(daily_profit_target=3000)
+    rm.record_trade(3100)
+    d = rm.size_entry(equity=150_000, premium=40, stop_premium=30, lot_size=65, round_trip_cost_per_lot=60)
+    assert d.lots == 0 and d.reason == "daily profit target reached"
+
+
+def test_kill_switch_latches_across_days():
+    rm = _rm()
+    assert not rm.check_kill_switch(130_000)
+    assert rm.check_kill_switch(127_500)
+    rm.new_day()
+    assert rm.check_kill_switch(150_000)
+    assert rm.day_stop_reason() == "kill switch active"
+
+
+def test_cash_limit_caps_lots():
+    rm = _rm(risk_per_trade=100_000, daily_loss_cap=100_000, max_lots=10, max_premium_pct=0.10)
+    d = rm.size_entry(equity=150_000, premium=100, stop_premium=75, lot_size=65, round_trip_cost_per_lot=60)
+    assert d.lots == 2  # 15,000 / 6,500
+
+
+# ---------- strategy ----------
+
+def _day(prices, start="2026-12-14 09:15", minutes=5):
+    idx = pd.date_range(start, periods=len(prices), freq=f"{minutes}min")
+    df = pd.DataFrame({"open": prices, "close": prices}, index=idx)
+    df["high"] = df["close"] + 2
+    df["low"] = df["close"] - 2
+    return df
+
+
+def test_breakout_signal_only_after_opening_range():
+    prices = [25_000, 25_010, 24_995] + [25_000] * 3 + [25_060, 25_080] + [25_080] * 60
+    day = _day(prices)
+    out = prepare_day(day, ema(day["close"], 20), StrategyParams())
+    assert (out["signal"].iloc[:3] == 0).all()
+    assert out["signal"].iloc[6] == 1
+
+
+def test_wide_opening_range_is_skipped():
+    prices = [25_000, 25_400, 25_000] + [25_500] * 60
+    day = _day(prices)
+    out = prepare_day(day, ema(day["close"], 20), StrategyParams(max_range_pct=0.01))
+    assert (out["signal"] == 0).all()
+
+
+# ---------- backtest ----------
+
+@pytest.fixture(scope="module")
+def synth_result():
+    spot, vix = synthetic_intraday(days=80, seed=3)
+    risk = RiskParams()
+    res = run_backtest(spot, vix, StrategyParams(), risk)
+    return res, risk
+
+
+def test_backtest_runs_and_closes_every_trade_intraday(synth_result):
+    res, _ = synth_result
+    tf = res.trades_frame()
+    assert len(tf) > 0
+    assert (pd.to_datetime(tf["exit_time"]).dt.date == tf["date"]).all()
+    assert (pd.to_datetime(tf["exit_time"]).dt.time <= dt.time(15, 20)).all()
+
+
+def test_backtest_respects_daily_limits(synth_result):
+    res, risk = synth_result
+    tf = res.trades_frame()
+    per_day = tf.groupby("date")
+    assert per_day.size().max() <= risk.max_trades_per_day
+    # Losses can exceed the cap only through slippage/gaps on the last trade, by a small amount.
+    assert per_day["net_pnl"].sum().min() > -risk.daily_loss_cap * 1.5
+    # No trade starts after the day's realized P&L reached the profit target.
+    for _, g in per_day:
+        g = g.sort_values("entry_time")
+        before = g["net_pnl"].cumsum().shift(fill_value=0)
+        assert (before < risk.daily_profit_target).all()
+        assert (before > -risk.daily_loss_cap).all()
+
+
+def test_trend_day_makes_money_on_calls():
+    prices = [25_000, 25_010, 24_995, 25_000] + [25_000 + 15 * i for i in range(1, 70)]
+    spot = _day(prices)
+    res = run_backtest(spot, None, StrategyParams(), RiskParams())
+    tf = res.trades_frame()
+    assert len(tf) >= 1 and tf.iloc[0]["kind"] == "CE"
+    assert tf["net_pnl"].sum() > 0
+
+
+def test_default_config_loads():
+    s = load_settings("config/config.toml")
+    assert s.instrument.lot_size == 65
+    assert s.risk.daily_loss_cap == 2000
+    assert s.risk.kill_level == 127_500

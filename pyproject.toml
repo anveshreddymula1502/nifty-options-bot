@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "niftybot"
+version = "0.1.0"
+description = "Intraday Nifty index option buying bot with hard daily profit and loss caps"
+requires-python = ">=3.11"
+dependencies = ["pandas>=2.0", "numpy>=1.26"]
+
+[project.optional-dependencies]
+data = ["yfinance>=0.2.40"]
+kite = ["kiteconnect>=5.0"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+niftybot = "niftybot.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
