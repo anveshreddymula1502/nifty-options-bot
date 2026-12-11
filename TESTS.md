@@ -57,6 +57,24 @@ Run them with `.venv\Scripts\python -m pytest -v`. All 19 passed on 11 Dec 2026.
 
 | # | Date | Type | Strike | Lots | Bought at | Premium in | Sold at | Premium out | Premium change | Net P&L | Why it exited |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 15 Sep | PE | 23400 | 3 | 09:50 | ₹21.3 | 10:00 | ₹30.5 | +43% | +₹1,721 | Trailing stop, profit kept |
+| 2 | 21 Sep | CE | 23400 | 1 | 11:55 | ₹71.3 | 13:10 | ₹60.7 | -15% | -₹745 | Nifty fell back into the opening range |
+| 3 | 22 Sep | PE | 23400 | 3 | 10:40 | ₹24.7 | 10:55 | ₹37.1 | +50% | +₹2,366 | Trailing stop, profit kept |
+| 4 | 28 Sep | PE | 22900 | 1 | 09:35 | ₹66.2 | 09:50 | ₹72.9 | +10% | +₹378 | Trailing stop, profit kept |
+| 5 | 29 Sep | PE | 22600 | 1 | 09:40 | ₹44.3 | 09:45 | ₹24.4 | -45% | -₹1,345 | Stop-loss (price jumped past it) |
+| 6 | 05 Oct | CE | 22600 | 1 | 09:35 | ₹73.8 | 10:00 | ₹76.0 | +3% | +₹86 | Trailing stop, profit kept |
+| 7 | 05 Oct | PE | 22400 | 1 | 12:10 | ₹63.3 | 12:25 | ₹47.0 | -26% | -₹1,116 | Stop-loss |
+| 8 | 06 Oct | CE | 22650 | 2 | 09:55 | ₹31.0 | 10:05 | ₹34.0 | +10% | +₹329 | Trailing stop, profit kept |
+| 9 | 12 Oct | PE | 22500 | 1 | 09:55 | ₹85.4 | 10:05 | ₹63.6 | -26% | -₹1,478 | Stop-loss |
+| 10 | 13 Oct | CE | 22500 | 2 | 09:35 | ₹32.8 | 09:55 | ₹69.3 | +111% | +₹4,671 | Trailing stop, profit kept |
+| 11 | 19 Oct | PE | 22950 | 1 | 12:05 | ₹68.2 | 12:30 | ₹70.4 | +3% | +₹85 | Trailing stop, profit kept |
+| 12 | 26 Oct | CE | 22650 | 1 | 10:00 | ₹84.6 | 10:15 | ₹103.3 | +22% | +₹1,148 | Trailing stop, profit kept |
+| 13 | 27 Oct | CE | 22750 | 1 | 09:45 | ₹46.1 | 09:55 | ₹34.1 | -26% | -₹835 | Stop-loss |
+| 14 | 03 Nov | CE | 23650 | 2 | 10:20 | ₹32.5 | 10:40 | ₹38.1 | +17% | +₹674 | Trailing stop, profit kept |
+| 15 | 16 Nov | CE | 25350 | 1 | 09:55 | ₹83.0 | 10:05 | ₹69.5 | -16% | -₹931 | Nifty fell back into the opening range |
+| 16 | 17 Nov | CE | 25400 | 2 | 09:55 | ₹31.5 | 10:10 | ₹23.1 | -27% | -₹1,142 | Stop-loss |
+| 17 | 01 Dec | PE | 25900 | 2 | 10:50 | ₹34.2 | 11:05 | ₹34.4 | +1% | -₹26 | Trailing stop, profit kept |
+| 18 | 08 Dec | CE | 25950 | 1 | 09:35 | ₹45.8 | 09:55 | ₹49.7 | +9% | +₹198 | Trailing stop, profit kept |
 
 **Summary**
 
