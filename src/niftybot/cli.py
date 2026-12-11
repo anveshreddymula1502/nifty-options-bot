@@ -66,6 +66,56 @@ def cmd_zero_hero(args) -> None:
     print("Warning: far out-of-the-money prices are estimated and likely too cheap. Trust paper trading, not this.")
 
 
+def cmd_condor_backtest(args) -> None:
+    from .condor import CondorParams, run_condor_backtest
+
+    s = load_settings(args.config)
+    spot, vix = _load(args, s)
+    p = CondorParams(k_moves=args.k, wing=args.wing)
+    t = run_condor_backtest(spot, vix, p, slippage_points=s.slippage_points,
+                            expiry_weekday=s.instrument.expiry_weekday)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    t.to_csv(out / "condor.csv", index=False)
+    by_year = t.groupby(pd.to_datetime(t["entry_date"]).dt.year)["net_pnl"].sum()
+    print(f"Weeks: {len(t)}  wins: {(t.net_pnl > 0).mean():.0%}  net: Rs {t.net_pnl.sum():,.0f}  "
+          f"worst week: Rs {t.net_pnl.min():,.0f}")
+    for y, v in by_year.items():
+        print(f"  {y}: Rs {v:,.0f}")
+    print(f"Log written to {out}/condor.csv. Prices are estimates; paper trading uses real ones.")
+
+
+def cmd_paper_condor(args) -> None:
+    import time as _time
+
+    from . import kite as kite_mod
+    from .condor import CondorParams
+    from .paper import PaperBook, report, step
+
+    s = load_settings(args.config)
+    book = PaperBook(s.data_dir / "paper")
+    if args.report:
+        print(report(book))
+        return
+    kite = kite_mod._client()
+    p = CondorParams(lots=args.lots)
+    print("PAPER TRADING ONLY: no orders are placed. Logs in", book.folder)
+    force = args.force_entry
+    while True:
+        now = dt.datetime.now()
+        try:
+            for m in step(kite, now, book, p, force_entry=force):
+                print(f"[{now:%H:%M}] {m}")
+        except Exception as exc:  # keep watching; most errors are network blips or an expired login
+            hint = " (log in again with kite-login)" if "token" in str(exc).lower() else ""
+            print(f"[{now:%H:%M}] Could not check prices: {exc}{hint}")
+        if book.load().get("open"):
+            force = False
+        if args.once or now.time() >= dt.time(15, 35):
+            break
+        _time.sleep(args.every * 60)
+
+
 def cmd_fetch_yahoo(args) -> None:
     from .data import fetch_yahoo
 
@@ -137,6 +187,22 @@ def main(argv=None) -> None:
     z.add_argument("--force", action="store_true", help="run even if switched off in the config")
     z.add_argument("--iv-bump", type=float, default=1.0, help="multiply estimated IV, e.g. 1.3 to price OTM options dearer")
     z.set_defaults(func=cmd_zero_hero)
+
+    cb = sub.add_parser("condor-backtest", help="backtest the weekly Nifty iron condor")
+    cb.add_argument("--data")
+    cb.add_argument("--interval", default="5m")
+    cb.add_argument("--out", default="results")
+    cb.add_argument("--k", type=float, default=1.0, help="short strikes this many expected moves away")
+    cb.add_argument("--wing", type=int, default=400, help="protection this many points further out")
+    cb.set_defaults(func=cmd_condor_backtest)
+
+    pc = sub.add_parser("paper-condor", help="paper trade the iron condor on live Kite prices (never places orders)")
+    pc.add_argument("--once", action="store_true", help="check once and exit")
+    pc.add_argument("--every", type=float, default=5, help="minutes between checks (default 5)")
+    pc.add_argument("--force-entry", action="store_true", help="open a paper condor now, even mid-week")
+    pc.add_argument("--lots", type=int, default=1)
+    pc.add_argument("--report", action="store_true", help="show the paper trading results so far")
+    pc.set_defaults(func=cmd_paper_condor)
 
     fy = sub.add_parser("fetch-yahoo", help="download free Nifty intraday + India VIX (merged into data/)")
     fy.add_argument("--data")

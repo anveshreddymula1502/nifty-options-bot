@@ -121,6 +121,22 @@ What this says:
 - Exchange holidays are ignored when finding the weekly expiry.
 - Nifty spot from Yahoo has no volume, so volume and VWAP filters are not used.
 
+## Weekly Nifty iron condor (paper trading)
+
+The only idea that held up in the 3-year test (see `results/` and `3YR_RESULTS.md`). The option-buying settings above are all kept unchanged.
+
+- **Rules:** on the first trading day after each weekly expiry, at 09:35, sell a call and a put about one expected weekly move away from Nifty (from India VIX), and buy a call and a put 400 points further out as protection. Hold to expiry. Worst case is about ₹20,000–23,000 per lot per week.
+- **Backtest** (estimated prices, Dec 2023 to Dec 2026, 1 lot): about +₹56,000 with 0.5-point slippage and +₹25,000 with 1 point; 2024 was flat or negative. Margin for 1 lot is roughly ₹40,000+.
+- **Paper trading never places orders.** It reads live Kite prices, fills sells at the best bid and buys at the best ask, adds all charges, and logs to `data/paper/`.
+
+```powershell
+.venv\Scripts\python -m niftybot.cli condor-backtest
+.venv\Scripts\python -m niftybot.cli paper-condor            # checks every 5 minutes until 15:35
+.venv\Scripts\python -m niftybot.cli paper-condor --report   # results so far
+```
+
+Daily: log in (`kite-login`), then start `paper-condor` and leave it running. It must be running on the day after expiry (after 09:35) to open the week, and ideally on expiry day at 15:15 to close it. If the laptop was off at expiry, the next run settles the week at expiry value from Nifty's closing price.
+
 ## SEBI retail algo rules (from 1 April 2026)
 
 Check these with Zerodha before going live; they are still changing.

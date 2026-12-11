@@ -22,8 +22,8 @@ import pandas as pd
 from pathlib import Path
 
 TOKEN_FILE = Path(__file__).resolve().parents[2] / ".kite_token"
-INDIA_VIX_TOKEN = 264969
-INDEX_TOKENS = {"NIFTY": 256265, "BANKNIFTY": 260105, "SENSEX": 265}   # NSE:INDIA VIX index instrument token
+INDIA_VIX_TOKEN = 264969   # NSE:INDIA VIX index instrument token
+INDEX_TOKENS = {"NIFTY": 256265, "BANKNIFTY": 260105, "SENSEX": 265}
 
 NIFTY50_TOKEN = 256265     # NSE:NIFTY 50 index instrument token
 MAX_DAYS_PER_CALL = 60     # Kite allows 60 days of minute candles per request

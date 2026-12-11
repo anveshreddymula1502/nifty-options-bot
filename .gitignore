@@ -5,3 +5,4 @@ __pycache__/
 .kite_token
 data/*.csv
 results/
+data/paper/
