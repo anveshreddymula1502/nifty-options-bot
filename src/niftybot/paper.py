@@ -130,8 +130,17 @@ def close_value(kite, pos: dict) -> tuple[float, dict]:
 
 # ---------- one check ----------
 
+def pot_balance(book: PaperBook, risk_pot: float) -> float:
+    """What is left of the risk pot: starting pot plus every finished week's net P&L."""
+    if not book.trades_file.exists():
+        return risk_pot
+    import pandas as pd
+    return risk_pot + float(pd.read_csv(book.trades_file)["net_pnl"].sum())
+
+
 def step(kite, now: dt.datetime, book: PaperBook, p: CondorParams = CondorParams(),
-         costs: OptionCostModel | None = None, force_entry: bool = False) -> list[str]:
+         costs: OptionCostModel | None = None, force_entry: bool = False, risk_pot: float = 0.0) -> list[str]:
+    """risk_pot > 0: never open a week whose worst case is more than what is left of the pot."""
     costs = costs or OptionCostModel()
     state = book.load()
     msgs: list[str] = []
@@ -164,14 +173,14 @@ def step(kite, now: dt.datetime, book: PaperBook, p: CondorParams = CondorParams
                         f"P&L if closed now ₹{pnl:,.0f} (before closing charges).")
 
     if not pos:
-        msg = _maybe_enter(kite, now, book, state, p, costs, force_entry)
+        msg = _maybe_enter(kite, now, book, state, p, costs, force_entry, risk_pot)
         if msg:
             msgs.append(msg)
     book.save(state)
     return msgs
 
 
-def _maybe_enter(kite, now, book, state, p, costs, force) -> str | None:
+def _maybe_enter(kite, now, book, state, p, costs, force, risk_pot=0.0) -> str | None:
     today = now.date()
     if now.weekday() >= 5 or not (dt.time.fromisoformat(p.entry_time) <= now.time() <= LAST_ENTRY):
         return None
@@ -199,6 +208,13 @@ def _maybe_enter(kite, now, book, state, p, costs, force) -> str | None:
     fills = {(k, s): fill_price(quotes[syms[(k, s)]], "SELL" if q < 0 else "BUY") for k, s, q in legs.as_list()}
     credit = credit_per_unit(fills, legs)
     entry_costs = leg_costs(fills, legs, p.qty, True, costs)
+    if risk_pot > 0:
+        left = pot_balance(book, risk_pot)
+        worst = max_loss(credit, p) + entry_costs
+        if worst > left:
+            state["traded_expiries"].append(expiry.isoformat())
+            return (f"Skipped this week: worst case ₹{worst:,.0f} is more than the ₹{left:,.0f} left in the "
+                    f"₹{risk_pot:,.0f} risk pot. Paper trading has stopped for good.")
     pos = {
         "opened": now.isoformat(timespec="minutes"), "expiry": expiry.isoformat(), "spot_in": spot,
         "vix_in": round(iv * 100, 2), "qty": p.qty, "credit": round(credit, 2),

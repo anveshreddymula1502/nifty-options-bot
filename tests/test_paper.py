@@ -146,3 +146,16 @@ def test_condor_backtest_quiet_market_wins():
     df = pd.DataFrame({"open": 26000.0, "high": 26010.0, "low": 25990.0, "close": 26000.0}, index=idx)
     t = run_condor_backtest(df, None)
     assert len(t) == 1 and t.net_pnl[0] > 0 and t.expiry[0] == EXP
+
+
+def test_risk_pot_blocks_a_week_that_could_lose_more_than_is_left(tmp_path):
+    k, book = FakeKite(), _book(tmp_path)
+    p = CondorParams(k_moves=0.75, wing=150)
+    k.now = dt.datetime(2026, 12, 9, 9, 40)
+    step(k, k.now, book, p, risk_pot=10000)
+    assert book.load()["open"] is not None                      # worst case ~₹7-8K fits in ₹10K
+    k.spot, k.now = 24000.0, dt.datetime(2026, 12, 15, 15, 16)  # big loss week
+    step(k, k.now, book, p, risk_pot=10000)
+    k.spot, k.now = 24000.0, dt.datetime(2026, 12, 16, 9, 40)
+    msgs = step(k, k.now, book, p, risk_pot=10000)
+    assert "Skipped" in msgs[0] and book.load()["open"] is None

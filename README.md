@@ -135,6 +135,8 @@ The only idea that held up in the 3-year test (see `results/` and `3YR_RESULTS.m
 .venv\Scripts\python -m niftybot.cli paper-condor --report   # results so far
 ```
 
+**Final settings for a ₹10K risk budget** (see `FINAL_STRATEGY.md`): short strikes 0.75 expected moves away, 150-point protection, 1 lot, and a ₹10,000 risk pot. These are the `paper-condor` defaults; the original 1-move, 400-point version is `--k 1 --wing 400 --risk-pot 0`.
+
 Daily: log in (`kite-login`), then start `paper-condor` and leave it running. It must be running on the day after expiry (after 09:35) to open the week, and ideally on expiry day at 15:15 to close it. If the laptop was off at expiry, the next run settles the week at expiry value from Nifty's closing price.
 
 ## SEBI retail algo rules (from 1 April 2026)

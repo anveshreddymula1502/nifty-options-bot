@@ -98,13 +98,15 @@ def cmd_paper_condor(args) -> None:
         print(report(book))
         return
     kite = kite_mod._client()
-    p = CondorParams(lots=args.lots)
+    p = CondorParams(lots=args.lots, k_moves=args.k, wing=args.wing)
+    print(f"Iron condor: short strikes {args.k} expected moves away, protection {args.wing} points further, "
+          f"{args.lots} lot(s), risk pot Rs {args.risk_pot:,.0f}" + (" (off)" if not args.risk_pot else ""))
     print("PAPER TRADING ONLY: no orders are placed. Logs in", book.folder)
     force = args.force_entry
     while True:
         now = dt.datetime.now()
         try:
-            for m in step(kite, now, book, p, force_entry=force):
+            for m in step(kite, now, book, p, force_entry=force, risk_pot=args.risk_pot):
                 print(f"[{now:%H:%M}] {m}")
         except Exception as exc:  # keep watching; most errors are network blips or an expired login
             hint = " (log in again with kite-login)" if "token" in str(exc).lower() else ""
@@ -201,6 +203,9 @@ def main(argv=None) -> None:
     pc.add_argument("--every", type=float, default=5, help="minutes between checks (default 5)")
     pc.add_argument("--force-entry", action="store_true", help="open a paper condor now, even mid-week")
     pc.add_argument("--lots", type=int, default=1)
+    pc.add_argument("--k", type=float, default=0.75, help="short strikes this many expected moves away (final: 0.75)")
+    pc.add_argument("--wing", type=int, default=150, help="protection this many points further out (final: 150)")
+    pc.add_argument("--risk-pot", type=float, default=10000, help="total money you accept to lose; 0 = no limit")
     pc.add_argument("--report", action="store_true", help="show the paper trading results so far")
     pc.set_defaults(func=cmd_paper_condor)
 
