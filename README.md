@@ -52,6 +52,10 @@ Both size every trade from the **current balance** (`sizing_mode = "balance"`), 
 
 Version 3 is the chosen setting for now. Its result depended on the order of a few big trades. Version 4 is the safer alternative.
 
+### ₹10,000 version 5: fixed base (`config_10k_v5.toml`)
+
+Version 3's sizing and downside limits, but each evening everything above ₹10,000 is withdrawn once the balance reaches ₹11,000. On the 59 days it banked ₹6,400 in two withdrawals, then one losing trade on 29 Sep (-₹2,643) took the balance below the ₹7,500 account stop after 8 trades. Total ₹12,823 (+28%); with worse fills ₹9,676. With 25% of the balance at risk per trade and a fixed ₹10,000 base, roughly one bad trade reaches the account stop.
+
 **Optional withdrawal check (off).** Any setting can add `withdraw_trigger` and `withdraw_frac` to its `[risk]` section. Each evening the bot then suggests withdrawing part of the gains once the balance reaches the trigger. For version 3, a trigger of 1.5 with frac 1.0 (at ₹15,000, take everything above ₹10,000) gave ₹11,000 withdrawn + ₹7,745 left = ₹18,745, or ₹13,795 with worse fills. It also cut trades from 56 to 19, because the smaller balance couldn't afford many signals and ended up too close to the account stop. It was switched off on 11 Dec 2026. Neither is proven: both are waiting for the 3-year test on Kite data.
 
 ## Costs modelled

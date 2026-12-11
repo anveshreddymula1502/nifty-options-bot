@@ -253,7 +253,7 @@ def test_fixed_mode_unchanged_by_new_fields():
                          round_trip_cost_per_lot=60).lots == 2
 
 
-@pytest.mark.parametrize("name", ["config/config_10k_v3.toml", "config/config_10k_v4.toml"])
+@pytest.mark.parametrize("name", ["config/config_10k_v3.toml", "config/config_10k_v4.toml", "config/config_10k_v5.toml"])
 def test_saved_versions_load(name):
     s = load_settings(name)
     assert s.risk.sizing_mode == "balance" and s.risk.kill_level == 7_500
@@ -288,3 +288,10 @@ def test_backtest_takes_withdrawals_out_of_the_balance():
     w = res.withdrawals[0]
     assert res.equity.iloc[-1] == pytest.approx(w["balance_after"])
     assert w["balance_before"] - w["amount"] == pytest.approx(w["balance_after"])
+
+
+def test_v5_withdraws_above_11k():
+    s = load_settings("config/config_10k_v5.toml")
+    rm = DayRiskManager(s.risk)
+    assert rm.withdrawal_suggestion(10_900) == 0
+    assert rm.withdrawal_suggestion(13_488) == 3_500
