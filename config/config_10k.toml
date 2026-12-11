@@ -1,0 +1,43 @@
+# Nifty intraday option buying bot: ₹10,000 learning account (agreed 11 Dec 2026).
+# Same strategy as config.toml; only the risk limits differ. Amounts in rupees, times in IST.
+# Use with: python -m niftybot.cli --config config/config_10k.toml backtest
+
+[instrument]
+underlying = "NIFTY"
+lot_size = 65              # NSE lot size from Jan 2026 expiries (was 75). Check NSE before trading.
+strike_step = 50
+expiry_weekday = 1         # weekly expiry on Tuesday (Monday = 0)
+
+[data]
+dir = "data"
+
+[risk]
+starting_capital = 10000
+max_loss_pct = 0.25        # account stop at ₹7,500 (₹2,500 loss); 15% would stop after ~2 losses
+risk_per_trade = 800       # 8% of capital at the premium stop, incl. costs
+daily_loss_cap = 1000      # 10%: in practice one losing trade ends the day
+daily_profit_target = 2000 # 20%: stop for the day once up ₹2,000
+max_trades_per_day = 2
+max_lots = 1
+max_premium_pct = 0.60     # up to ₹6,000 of premium in one trade
+
+[strategy]
+opening_range_min = 15     # opening range = 09:15 to 09:30
+ema_n = 20                 # trade only in the direction of the 20-bar EMA
+min_break_pct = 0.0005     # close must clear the range by 0.05% of spot
+max_range_pct = 0.012      # skip days whose opening range is wider than 1.2% (already moved)
+last_entry = "14:30"
+square_off = "15:15"
+stop_pct = 0.25            # exit if premium falls 25% below entry
+target_pct = 0.0           # no fixed target: winners run on the trailing stop (fixed 5% lost money in tests)
+trail_after_pct = 0.20     # once premium is up 20%, start trailing
+trail_pct = 0.15           # trail 15% below the best premium seen
+exit_on_range_reentry = true  # exit if spot closes back inside the opening range
+# Strongest setups only
+one_trade_per_side = true  # at most one CE and one PE attempt per day
+prior_close_filter = true  # CE only above yesterday's close, PE only below
+min_body_pct = 0.0         # optional: breakout bar body >= this share of spot (0 = off)
+
+[execution]
+slippage_points = 0.5      # premium points lost on every fill (spread + impact)
+iv_multiplier = 1.0        # option IV = India VIX x this (model premium only)

@@ -197,3 +197,12 @@ def test_one_trade_per_side_per_day():
     assert (res.trades_frame()["kind"] == "CE").sum() <= 1
     res2 = run_backtest(_day(prices), None, StrategyParams(one_trade_per_side=False), RiskParams(daily_loss_cap=10_000))
     assert (res2.trades_frame()["kind"] == "CE").sum() == 2
+
+
+def test_10k_config_loads():
+    s = load_settings("config/config_10k.toml")
+    assert s.risk.starting_capital == 10_000
+    assert s.risk.kill_level == 7_500
+    assert (s.risk.risk_per_trade, s.risk.daily_loss_cap, s.risk.daily_profit_target) == (800, 1000, 2000)
+    assert s.risk.max_trades_per_day == 2 and s.risk.max_lots == 1
+    assert s.strategy.stop_pct == 0.25

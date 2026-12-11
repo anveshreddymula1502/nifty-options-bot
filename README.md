@@ -20,6 +20,20 @@ An intraday bot that buys at-the-money Nifty weekly options on strong breakouts,
 
 All of these are in `config/config.toml`.
 
+### ₹10,000 learning account (`config/config_10k.toml`)
+
+The same strategy with limits sized for ₹10,000. These were chosen by risk logic, not by the best backtest. The 59-day tests were too small to pick between settings.
+
+| Limit | Value |
+| --- | --- |
+| Risk per trade | ₹800 (8%), 1 lot only |
+| Daily loss cap | ₹1,000 (10%) |
+| Daily profit stop | ₹2,000 (20%) |
+| Trades per day | at most 2 |
+| Account stop | ₹7,500 equity (25% loss). 15% would stop after about two losses. |
+
+On the 59 days it made 9 trades and ended at ₹12,288 (+23%), with a -12% worst drawdown. Without the single best trade it was about flat. Paper trade it first, and if it hits the account stop, review before restarting.
+
 ## Costs modelled
 
 Zerodha options charges ([source](https://zerodha.com/charges), Dec 2026): ₹20 per order, STT 0.15% of premium on sells (raised from 0.1% on 1 Apr 2026), NSE transaction 0.03553%, SEBI ₹10 per crore, stamp duty 0.003% on buys, 18% GST. About ₹60 per round trip for one lot of a ₹100 option. Plus 0.5 premium points of slippage on every fill.
