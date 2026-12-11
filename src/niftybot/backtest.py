@@ -123,11 +123,14 @@ def run_backtest(
     equity_curve: dict[pd.Timestamp, float] = {}
     halted_on = None
 
+    prev_close = None
     for day, bars in spot.groupby(spot.index.date):
         if rm.halted:
             break
         rm.new_day()
-        df = prepare_day(bars, ema_all, strategy)
+        df = prepare_day(bars, ema_all, strategy, prev_close)
+        prev_close = float(bars["close"].iloc[-1])
+        sides_taken: set[int] = set()
         iv = vix_by_day(day) * iv_multiplier
         expiry = next_expiry(day, instrument.expiry_weekday)
         pos: Position | None = None
@@ -210,8 +213,9 @@ def run_backtest(
                 stop_reason = rm.day_stop_reason()
                 if stop_reason:
                     day_stops.setdefault(day, stop_reason)
-                else:
+                elif not (strategy.one_trade_per_side and int(bar.signal) in sides_taken):
                     pending = int(bar.signal)
+                    sides_taken.add(pending)
 
         if pos is not None:  # data ended before square-off
             last = rows[-1]

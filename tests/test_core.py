@@ -179,3 +179,21 @@ def test_default_config_loads():
     assert s.instrument.lot_size == 65
     assert s.risk.daily_loss_cap == 2000
     assert s.risk.kill_level == 127_500
+
+
+def test_prior_close_filter_blocks_calls_below_yesterday():
+    prices = [25_000, 25_010, 24_995] + [25_000] * 3 + [25_060, 25_080] + [25_080] * 60
+    day = _day(prices)
+    p = StrategyParams(prior_close_filter=True)
+    assert (prepare_day(day, ema(day["close"], 20), p, prev_close=25_200)["signal"] == 0).all()
+    assert (prepare_day(day, ema(day["close"], 20), p, prev_close=24_900)["signal"] == 1).any()
+
+
+def test_one_trade_per_side_per_day():
+    # Breaks out, falls back inside the range (exit), then breaks out again: only one CE trade.
+    prices = ([25_000, 25_010, 24_995] + [25_000] * 3 + [25_060, 25_080, 25_000, 24_990]
+              + [25_080, 25_100] + [25_100] * 55)
+    res = run_backtest(_day(prices), None, StrategyParams(one_trade_per_side=True), RiskParams(daily_loss_cap=10_000))
+    assert (res.trades_frame()["kind"] == "CE").sum() <= 1
+    res2 = run_backtest(_day(prices), None, StrategyParams(one_trade_per_side=False), RiskParams(daily_loss_cap=10_000))
+    assert (res2.trades_frame()["kind"] == "CE").sum() == 2

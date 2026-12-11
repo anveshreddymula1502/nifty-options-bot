@@ -15,7 +15,7 @@ max_loss_pct = 0.15        # account kill switch at ₹1,27,500 (15% loss)
 risk_per_trade = 1500      # loss at the premium stop, incl. costs, per trade
 daily_loss_cap = 2000      # stop for the day once realized loss reaches this
 daily_profit_target = 3000 # stop for the day once realized profit reaches this
-max_trades_per_day = 3
+max_trades_per_day = 2
 max_lots = 4
 max_premium_pct = 0.30     # never put more than 30% of equity into one trade's premium
 
@@ -27,10 +27,14 @@ max_range_pct = 0.012      # skip days whose opening range is wider than 1.2% (a
 last_entry = "14:30"
 square_off = "15:15"
 stop_pct = 0.25            # exit if premium falls 25% below entry
-target_pct = 0.0           # fixed premium target, e.g. 0.05 for 5%. 0 = no fixed target
+target_pct = 0.0           # no fixed target: winners run on the trailing stop (fixed 5% lost money in tests)
 trail_after_pct = 0.20     # once premium is up 20%, start trailing
 trail_pct = 0.15           # trail 15% below the best premium seen
 exit_on_range_reentry = true  # exit if spot closes back inside the opening range
+# Strongest setups only
+one_trade_per_side = true  # at most one CE and one PE attempt per day
+prior_close_filter = true  # CE only above yesterday's close, PE only below
+min_body_pct = 0.0         # optional: breakout bar body >= this share of spot (0 = off)
 
 [execution]
 slippage_points = 0.5      # premium points lost on every fill (spread + impact)

@@ -10,11 +10,12 @@ An intraday bot that buys at-the-money Nifty weekly options on strong breakouts,
 | --- | --- |
 | Market | Nifty 50 weekly options (lot size 65, expiry Tuesday), ATM strike |
 | Setup | Opening range = high and low of 09:15 to 09:30. Skip the day if that range is wider than 1.2% of spot. |
-| Entry | A 5-minute close above the range high (by 0.05%) and above the 20-bar EMA: buy a call (CE). Mirror image: buy a put (PE). Filled at the next bar's open. No entries after 14:30. |
+| Entry | A 5-minute close above the range high (by 0.05%), above the 20-bar EMA and above yesterday's close: buy a call (CE). Mirror image: buy a put (PE). Filled at the next bar's open. No entries after 14:30. |
+| Selectivity | At most 2 trades a day, and at most one call and one put attempt a day. No fixed profit target. |
 | Stop | Exit if the premium falls 25% below entry |
-| Exit | Once the premium is up 20%, trail 15% below the best premium. Also exit if spot closes back inside the opening range. Square off everything at 15:15. |
+| Exit | Winners run: once the premium is up 20%, trail 15% below the best premium. Also exit if spot closes back inside the opening range. Square off everything at 15:15. |
 | Size | At most ₹1,500 lost at the stop per trade (incl. costs), at most 30% of equity in premium, at most 4 lots |
-| Daily caps | Stop for the day at +₹3,000 realized profit, at -₹2,000 realized loss, or after 3 trades. A trade is also sized so it can't take the day past the loss cap. |
+| Daily caps | Stop for the day at +₹3,000 realized profit, at -₹2,000 realized loss, or after 2 trades. A trade is also sized so it can't take the day past the loss cap. |
 | Kill switch | If equity falls to ₹1,27,500 (15% loss), stop trading until a human restarts it |
 
 All of these are in `config/config.toml`.
@@ -23,7 +24,9 @@ All of these are in `config/config.toml`.
 
 Zerodha options charges ([source](https://zerodha.com/charges), Dec 2026): ₹20 per order, STT 0.15% of premium on sells (raised from 0.1% on 1 Apr 2026), NSE transaction 0.03553%, SEBI ₹10 per crore, stamp duty 0.003% on buys, 18% GST. About ₹60 per round trip for one lot of a ₹100 option. Plus 0.5 premium points of slippage on every fill.
 
-## First backtest (free data, read the limits below)
+## Backtests (free data, read the limits below)
+
+### Round 1: exit styles
 
 59 trading days of Nifty 5-minute spot data from Yahoo Finance, 15 Sep to 10 Dec 2026. Option premiums are modelled, not real (see limits).
 
@@ -42,7 +45,26 @@ What this says:
 - **The runner version made money, but most of it came from one day** (₹9,452 on a single big trend day). Without that day it is roughly flat, and doubling the slippage assumption makes it slightly negative.
 - 2 trades in 47 more than doubled their premium (best +195%). Those are the rare 100% trades, and they are what pays for the many small losses.
 
-59 days is far too few to trust any of this. It is a first screen of the idea, not evidence of an edge.
+### Round 2: let winners run, trade less (current default)
+
+The fixed target was dropped. Then trades were cut to the strongest setups. "First half" and "second half" split the 59 days in two, to see whether a result holds over time.
+
+| Variant | Return | Max drawdown | Trades | Profit factor | Without best day | First half | Second half | Slippage 1.0 | 15-min bars | Costs |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Round 1 default (3 a day, no filters) | +8.6% | -6.0% | 47 | 1.61 | +2.3% | +4.5% | +4.1% | +4.6% | +5.0% | ₹2,712 |
+| 2 a day, no filters | +0.3% | -4.7% | 35 | 1.02 | -2.9% | +2.6% | -2.4% | +0.1% | +8.4% | ₹2,009 |
+| 2 a day + one try per side | +2.0% | -2.3% | 17 | 1.39 | -1.2% | +2.8% | -0.8% | +0.1% | +7.2% | ₹981 |
+| **+ yesterday's-close filter (default)** | **+2.7%** | **-2.3%** | **18** | **1.53** | **-0.4%** | **+3.5%** | **-0.8%** | **+0.8%** | **+7.2%** | **₹1,043** |
+| + strong breakout bar (0.1%) | +1.0% | -3.1% | 12 | 1.23 | -1.4% | -1.6% | +2.6% | +0.3% | +1.4% | ₹691 |
+| + wider break (0.1%) | -2.5% | -5.6% | 15 | 0.64 | -4.1% | -0.2% | -2.3% | -3.4% | +4.8% | ₹854 |
+
+What this says:
+
+- **Trading less did what it should for risk.** Trades fell from 47 to 18, costs from ₹2,712 to ₹1,043, and the worst drawdown from -6% to -2.3%.
+- **It did not reveal an edge.** Returns are now close to zero, and they change sign between the two halves and when slippage is doubled. The 3-a-day version only looked better because its third trade on one day was the big winner.
+- The default was picked for its lower drawdown and simple logic, not its return. On 59 days, choosing filters by return would just fit noise.
+
+59 days is far too few to trust any of this. It is a first screen of the idea, not evidence of an edge. The real test is 3+ years of Kite data, with the filters fixed before looking at the results.
 
 ## Known limitations
 

@@ -16,7 +16,7 @@ class RiskParams:
     risk_per_trade: float = 1_500
     daily_loss_cap: float = 2_000
     daily_profit_target: float = 3_000
-    max_trades_per_day: int = 3
+    max_trades_per_day: int = 2
     max_lots: int = 4
     max_premium_pct: float = 0.30
 
