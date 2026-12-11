@@ -91,6 +91,6 @@ Run them with `.venv\Scripts\python -m pytest -v`. All 19 passed on 11 Dec 2026.
 
 **How to read it**
 
-- More than all of the profit comes from one trade, the 13 Oct call. Without it, the other 17 trades lose about ₹630 in total. This is how a let-winners-run strategy is meant to work, but 18 trades are far too few to show it works reliably.
+- More than all of the profit comes from one trade, the 13 Oct call. Without it, the other 17 trades lose about ₹630 in total. This is how a let-winners-run strategy is meant to work. That trade was also on a Tuesday expiry day, when cheap options can double in minutes. Still, but 18 trades are far too few to show it works reliably.
 - Most trades last 10 to 25 minutes. The daily loss cap was never reached, and the worst day was -₹1,478.
 - Trade 5 (29 Sep, a Tuesday expiry day) lost 45%, even though the stop was at 25%. On expiry day, premiums move so fast that the price can jump past the stop within one 5-minute bar. Real trading would show the same risk.
