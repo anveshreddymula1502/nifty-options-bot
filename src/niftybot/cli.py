@@ -89,8 +89,9 @@ def cmd_fetch_kite(args) -> None:
     kite_interval = {"5m": "5minute", "15m": "15minute", "1m": "minute"}[args.interval]
     df = kite.fetch_index_intraday(start, end, kite_interval)
     merged = save_intraday(df, folder / f"NIFTY_{args.interval}.csv")
-    print(f"NIFTY {args.interval}: {len(set(merged.index.date))} days stored")
-    print("Also download India VIX daily closes into data/INDIAVIX.csv (fetch-yahoo does this).")
+    print(f"NIFTY {args.interval}: {len(set(merged.index.date))} days stored, {merged.index[0]} to {merged.index[-1]}")
+    vix = save_vix(kite.fetch_vix_daily(start - dt.timedelta(days=10), end), folder / "INDIAVIX.csv")
+    print(f"India VIX: {len(vix)} days stored")
 
 
 def cmd_sample_data(args) -> None:
@@ -112,8 +113,8 @@ def cmd_kite_login(args) -> None:
         print("  ", kite.login_url())
         print("2. Run: niftybot kite-login --request-token <token>")
         return
-    print("Access token for today (set it as KITE_ACCESS_TOKEN):")
-    print(kite.exchange_request_token(args.request_token))
+    kite.exchange_request_token(args.request_token)
+    print(f"Logged in. Today's access token is saved in {kite.TOKEN_FILE.name} (valid until tomorrow morning).")
 
 
 def main(argv=None) -> None:
