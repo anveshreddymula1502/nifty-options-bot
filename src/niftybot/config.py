@@ -27,6 +27,8 @@ def load_settings(path: str | Path) -> Settings:
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
     inst = dict(raw.get("instrument", {}))
     inst.pop("underlying", None)
+    if inst.get("expiry_weekday") == "auto":
+        inst["expiry_weekday"] = None
     data_dir = Path(raw.get("data", {}).get("dir", "data"))
     if not data_dir.is_absolute():
         data_dir = (path.parent.parent / data_dir).resolve()

@@ -34,7 +34,7 @@ DEFAULT_IV = 0.14
 class Instrument:
     lot_size: int = 65
     strike_step: int = 50
-    expiry_weekday: int = 1
+    expiry_weekday: int | None = None   # None = NSE history (Thu, then Tue from Sep 2025)
 
 
 @dataclass

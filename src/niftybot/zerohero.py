@@ -85,7 +85,7 @@ def run_zero_hero(
     params: ZeroHeroParams,
     lot_size: int = 65,
     strike_step: int = 50,
-    expiry_weekday: int = 1,
+    expiry_weekday: int | None = None,
     costs: OptionCostModel | None = None,
     slippage_points: float = 0.5,
     iv_multiplier: float = 1.0,

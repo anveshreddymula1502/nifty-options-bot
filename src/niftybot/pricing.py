@@ -39,9 +39,20 @@ def bs_price(spot: float, strike: float, t_years: float, iv: float, kind: str, r
     return max(price, intrinsic * disc, 0.05)  # NSE tick is ₹0.05
 
 
-def next_expiry(day: dt.date, expiry_weekday: int = 1) -> dt.date:
-    """The weekly expiry on or after `day`. Exchange holidays are ignored."""
-    return day + dt.timedelta(days=(expiry_weekday - day.weekday()) % 7)
+# Nifty weekly options expired on Thursdays until 28 Aug 2025 and on Tuesdays from
+# 2 Sep 2025 (NSE moved its weekly expiry day). Used when expiry_weekday is None.
+TUESDAY_EXPIRY_FROM = dt.date(2025, 8, 29)
+
+
+def nifty_expiry_weekday(day: dt.date) -> int:
+    return 3 if day < TUESDAY_EXPIRY_FROM else 1
+
+
+def next_expiry(day: dt.date, expiry_weekday: int | None = None) -> dt.date:
+    """The weekly expiry on or after `day`. None = follow NSE's history (Thursday,
+    then Tuesday from Sep 2025). Exchange holidays are ignored."""
+    wd = nifty_expiry_weekday(day) if expiry_weekday is None else expiry_weekday
+    return day + dt.timedelta(days=(wd - day.weekday()) % 7)
 
 
 def years_to_expiry(now: dt.datetime, expiry: dt.date) -> float:

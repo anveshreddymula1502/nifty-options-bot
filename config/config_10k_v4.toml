@@ -6,7 +6,7 @@
 underlying = "NIFTY"
 lot_size = 65              # NSE lot size from Jan 2026 expiries (was 75). Check NSE before trading.
 strike_step = 50
-expiry_weekday = 1         # weekly expiry on Tuesday (Monday = 0)
+expiry_weekday = "auto"   # Thursday until Aug 2025, Tuesday since Sep 2025 (or a number, Monday = 0)
 
 [data]
 dir = "data"

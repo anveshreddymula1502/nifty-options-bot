@@ -343,3 +343,11 @@ def test_clean_intraday_handles_kite_tz_aware_and_mixed_timestamps():
     out = clean_intraday(df)
     assert out.index.tz is None
     assert list(out.index.strftime("%Y-%m-%d %H:%M")) == ["2026-12-09 09:15", "2026-12-10 09:15", "2026-12-10 09:20"]
+
+
+def test_expiry_day_follows_nse_history():
+    assert next_expiry(dt.date(2024, 6, 10)) == dt.date(2024, 6, 13)    # Monday -> Thursday (old rule)
+    assert next_expiry(dt.date(2025, 8, 28)) == dt.date(2025, 8, 28)    # last Thursday expiry
+    assert next_expiry(dt.date(2025, 8, 29)) == dt.date(2025, 9, 2)     # first Tuesday expiry
+    assert next_expiry(dt.date(2024, 6, 10), 1) == dt.date(2024, 6, 11)  # explicit weekday still works
+    assert load_settings("config/config.toml").instrument.expiry_weekday is None
